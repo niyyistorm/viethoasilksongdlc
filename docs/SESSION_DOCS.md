@@ -54,3 +54,26 @@
 ### Lệnh build & Kết quả kiểm chứng thực tế
 - `dotnet build "d:\project\viethoasilksongdlc\src\SilksongSeaOfSorrowVi\SilksongSeaOfSorrowVi.csproj" -c Release -o "d:\project\viethoasilksongdlc\release\BepInEx\plugins\SilksongSeaOfSorrowVi"` -> **Build succeeded (0 Warning(s), 0 Error(s))**.
 - Kiểm chứng Python: **Remaining same-segment clashes: 0**.
+
+## Phiên sửa lỗi 2026-12-12 (lần 3) — Khắc phục triệt để font bằng SDF Atlas riêng cho `TMProOld`
+
+### Mục tiêu phiên làm việc
+- Giải quyết triệt để lỗi hiển thị ô vuông (`□`) ở hộp thoại và UI trong game.
+
+### Nguyên nhân gốc & Chẩn đoán kỹ thuật
+- Phân tích `Assembly-CSharp.dll` bằng `Mono.Cecil` và `Player.log` / `BepInEx\LogOutput.log` phát hiện hai nguyên nhân cốt lõi:
+  1. Hệ thống hộp thoại (`DialogueBox`), đổi font (`ChangeFontByLanguage`), fallback (`TextMeshProFontFallback`) của game dùng **`TMProOld.*`** nhúng trong `Assembly-CSharp.dll` (chỉ hỗ trợ atlas tĩnh `FontAssetTypes.SDF`), **không dùng** `TMPro.*` của `Unity.TextMeshPro.dll`.
+  2. `TextMeshProFontFallback.OnChangedLanguage` gọi `font.fallbackFontAssets.Clear()` khi đổi ngôn ngữ, và `AutoLocalizeTextUI` dùng `UnityEngine.UI.Text`.
+
+### Chi tiết thay đổi
+- Tạo bộ **SDF Font Atlas** (`1024x1024`, 4x supersampled EDT từ `times.ttf`, đủ 236 ký tự gồm toàn bộ bảng chữ cái tiếng Việt có dấu):
+  - [`release/BepInEx/plugins/SilksongSeaOfSorrowVi/vi_font_atlas.png`](../release/BepInEx/plugins/SilksongSeaOfSorrowVi/vi_font_atlas.png)
+  - [`release/BepInEx/plugins/SilksongSeaOfSorrowVi/vi_font_metrics.json`](../release/BepInEx/plugins/SilksongSeaOfSorrowVi/vi_font_metrics.json)
+- Cập nhật [`src/SilksongSeaOfSorrowVi/Plugin.cs`](../src/SilksongSeaOfSorrowVi/Plugin.cs) (v1.0.3) và [`src/SilksongSeaOfSorrowVi/SilksongSeaOfSorrowVi.csproj`](../src/SilksongSeaOfSorrowVi/SilksongSeaOfSorrowVi.csproj):
+  - Dựng `TMProOld.TMP_FontAsset` (`FontAssetTypes.SDF`) từ `vi_font_atlas.png` + `vi_font_metrics.json`, sao chép shader từ font gốc (`Perpetua`), tự động cân chỉnh `Scale` theo `CapHeight` và gắn vào `TMProOld.TMP_Settings.fallbackFontAssets` cùng mọi `TMProOld.TMP_FontAsset`.
+  - Hook Harmony vào `TMProOld.TextMeshPro.LoadFontAsset`, `TMProOld.TextMeshProUGUI.LoadFontAsset`, `TextMeshProFontFallback.OnChangedLanguage`, `ChangeFontByLanguage.SetFont` để không bao giờ bị mất fallback.
+  - Hook `AutoLocalizeTextUI.RefreshTextFromLocalization` để fallback sang OS dynamic font (`Times New Roman`) cho `UnityEngine.UI.Text` nếu thiếu ký tự tiếng Việt.
+
+### Lệnh build & Kết quả kiểm chứng thực tế
+- Sinh atlas: `python ...\build_sdf_atlas.py` -> **Generated SDF atlas 1024x1024 with 236 glyphs (used height: 896px), Missing in times.ttf: []**.
+- Build plugin: `dotnet build "d:\project\viethoasilksongdlc\src\SilksongSeaOfSorrowVi\SilksongSeaOfSorrowVi.csproj" -c Release -o "d:\project\viethoasilksongdlc\release\BepInEx\plugins\SilksongSeaOfSorrowVi"` -> **Build succeeded (0 Warning(s), 0 Error(s))**.
