@@ -19,9 +19,11 @@ namespace SilksongSeaOfSorrowVi
         internal static Dictionary<string, string> FlatFallback = new Dictionary<string, string>(StringComparer.Ordinal);
         private static TMP_FontAsset? _vietnameseFallbackFont;
         private static bool _fontInitialized;
+        private static BepInEx.Logging.ManualLogSource? _log;
 
         private void Awake()
         {
+            _log = Logger;
             LoadTranslations();
             var harmony = new Harmony("com.viethoa.silksong.seaofsorrow");
             harmony.PatchAll(typeof(LanguagePatches));
@@ -71,18 +73,28 @@ namespace SilksongSeaOfSorrowVi
             if (!_fontInitialized)
             {
                 _fontInitialized = true;
-                string[] candidates = new[] { "Georgia", "Times New Roman", "Segoe UI", "Arial" };
+                string[] candidates = new[] { "Times New Roman", "Palatino Linotype", "Cambria", "Segoe UI", "Arial", "Tahoma" };
                 foreach (string family in candidates)
                 {
                     try
                     {
                         var font = TMP_FontAsset.CreateFontAsset(family, "Regular", 48);
-                        if (font != null)
+                        if (font != null &&
+                            font.HasCharacter('ư', false, true) &&
+                            font.HasCharacter('ơ', false, true) &&
+                            font.HasCharacter('ộ', false, true) &&
+                            font.HasCharacter('ấ', false, true) &&
+                            font.HasCharacter('đ', false, true))
                         {
                             font.name = $"ViFallback_{family}";
                             UnityEngine.Object.DontDestroyOnLoad(font);
                             _vietnameseFallbackFont = font;
+                            _log?.LogInfo($"Initialized Vietnamese fallback font: {family}");
                             break;
+                        }
+                        if (font != null)
+                        {
+                            UnityEngine.Object.Destroy(font);
                         }
                     }
                     catch

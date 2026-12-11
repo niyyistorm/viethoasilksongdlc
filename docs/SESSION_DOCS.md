@@ -21,3 +21,17 @@
 ### Lệnh build & Kết quả kiểm chứng thực tế
 - `dotnet build "d:\project\viethoasilksongdlc\src\SilksongSeaOfSorrowVi\SilksongSeaOfSorrowVi.csproj" -c Release -o "d:\project\viethoasilksongdlc\release\BepInEx\plugins\SilksongSeaOfSorrowVi"` -> **Build succeeded (0 Warning(s), 0 Error(s))**.
 - Kiểm chứng Python đối chiếu `dlc_en.json` và `dlc_vi.json`: **Verified 990 entries across 11 sheets. Missing: 0, Empty: 0, Tag diffs: 0.**
+
+## Phiên sửa lỗi 2026-12-12 — Sửa lỗi ô vuông (□) ở font fallback tiếng Việt
+
+### Mục tiêu phiên làm việc
+- Khắc phục lỗi hiển thị ô vuông (`□`) đối với các ký tự tiếng Việt mở rộng (`ư, ơ, ộ, ấ, ế, ữ, ồ...`) trong hộp thoại game.
+
+### Nguyên nhân gốc & Chẩn đoán kỹ thuật
+- Danh sách font fallback ban đầu đặt `"Georgia"` lên đầu; trên Windows, font `Georgia` không có đầy đủ glyph tiếng Việt thuộc khối Latin Extended-B / Latin Extended Additional (`ư, ơ, ộ, ấ...`), nên Unity TextMeshPro hiển thị `□` cho các ký tự này.
+
+### Chi tiết thay đổi
+- Cập nhật [`src/SilksongSeaOfSorrowVi/Plugin.cs`](../src/SilksongSeaOfSorrowVi/Plugin.cs): ưu tiên `"Times New Roman"`, `"Palatino Linotype"`, `"Cambria"`, `"Segoe UI"`, `"Arial"`, `"Tahoma"` và kiểm tra trực tiếp `HasCharacter(..., false, true)` với bộ ký tự mẫu (`ư, ơ, ộ, ấ, đ`) trước khi chọn làm `TMP_FontAsset` fallback.
+
+### Lệnh build & Kết quả kiểm chứng thực tế
+- `dotnet build "d:\project\viethoasilksongdlc\src\SilksongSeaOfSorrowVi\SilksongSeaOfSorrowVi.csproj" -c Release -o "d:\project\viethoasilksongdlc\release\BepInEx\plugins\SilksongSeaOfSorrowVi"` -> **Build succeeded (0 Warning(s), 0 Error(s))**.
