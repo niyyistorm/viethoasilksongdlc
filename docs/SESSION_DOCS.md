@@ -1,0 +1,23 @@
+## Phiên làm việc 2026-12-12 — Việt hóa DLC Hollow Knight: Silksong - Sea of Sorrow
+
+### Mục tiêu phiên làm việc
+- Kiểm tra và thống kê toàn bộ dữ liệu text mới của DLC **Sea of Sorrow** trong game `Hollow Knight: Silksong`.
+- Dịch toàn bộ 990 entry có nội dung thuộc DLC sang tiếng Việt dễ hiểu (xưng hô `ngươi - ta`, giữ nguyên tên riêng nhân vật/địa danh/quái vật/thành tựu, dịch trang bị/vật phẩm mới).
+- Đóng gói dưới dạng **BepInEx 5 (x64 Mono)** + plugin C# để người dùng chỉ cần copy-paste vào thư mục gốc game mà **không chỉnh sửa bất kỳ file gốc nào**.
+
+### Nguyên nhân gốc & Chẩn đoán kỹ thuật
+- Dữ liệu text của game nằm trong `Hollow Knight Silksong_Data\resources.assets` dưới dạng 37 `TextAsset` (`EN_*`), mã hóa **AES-256-ECB (PKCS7)** + Base64 (key `UKu52ePUBwetZ9wNX88o54dnfKRu0T1l` trong `TeamCherry.SharedUtils.dll`).
+- Game chạy trên **Unity Mono** (`MonoBleedingEdge`) và dùng `TeamCherry.Localization.Language.Get(string key, string sheetTitle)` / `Language.Get(string key)` để tra text theo ngôn ngữ hiện tại (`LanguageCode.EN`).
+- Để không đụng dữ liệu gốc và đảm bảo hiển thị đầy đủ dấu tiếng Việt (`ă, â, đ, ê, ô, ơ, ư...`), giải pháp tối ưu là dùng **BepInEx 5.4.23.6 (x64)** kết hợp Harmony Postfix patch vào `Language.Get` và tự động nạp `TMP_FontAsset` fallback từ font hệ thống (`Georgia` / `Times New Roman` / `Segoe UI` / `Arial`).
+
+### Chi tiết thay đổi (File đã sửa, logic mới, tính năng bổ sung)
+- Trích xuất dữ liệu DLC gốc: [`data/dlc_en.json`](../data/dlc_en.json) (990 entry có nội dung trên 11 sheet: `Bay`, `Song`, `Titles`, `Journal`, `Fast Travel`, `Achievements`, `MainMenu`, `Map Zones`, `Wanderers`, `Belltown`, `AutoSaveNames`).
+- Dịch hoàn chỉnh sang tiếng Việt: [`data/dlc_vi.json`](../data/dlc_vi.json) và bản đóng gói [`release/BepInEx/plugins/SilksongSeaOfSorrowVi/dlc_vi.json`](../release/BepInEx/plugins/SilksongSeaOfSorrowVi/dlc_vi.json).
+- Mã nguồn plugin BepInEx 5:
+  - [`src/SilksongSeaOfSorrowVi/SilksongSeaOfSorrowVi.csproj`](../src/SilksongSeaOfSorrowVi/SilksongSeaOfSorrowVi.csproj)
+  - [`src/SilksongSeaOfSorrowVi/Plugin.cs`](../src/SilksongSeaOfSorrowVi/Plugin.cs)
+- Gói cài đặt sẵn (copy-paste vào thư mục gốc game): [`release/`](../release/) gồm `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version`, `BepInEx/core/*`, `BepInEx/plugins/SilksongSeaOfSorrowVi/SilksongSeaOfSorrowVi.dll` và `dlc_vi.json`.
+
+### Lệnh build & Kết quả kiểm chứng thực tế
+- `dotnet build "d:\project\viethoasilksongdlc\src\SilksongSeaOfSorrowVi\SilksongSeaOfSorrowVi.csproj" -c Release -o "d:\project\viethoasilksongdlc\release\BepInEx\plugins\SilksongSeaOfSorrowVi"` -> **Build succeeded (0 Warning(s), 0 Error(s))**.
+- Kiểm chứng Python đối chiếu `dlc_en.json` và `dlc_vi.json`: **Verified 990 entries across 11 sheets. Missing: 0, Empty: 0, Tag diffs: 0.**
