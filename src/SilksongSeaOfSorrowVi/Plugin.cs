@@ -9,6 +9,7 @@ using TeamCherry.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.TextCore.LowLevel;
 
 namespace SilksongSeaOfSorrowVi
 {
@@ -73,32 +74,75 @@ namespace SilksongSeaOfSorrowVi
             if (!_fontInitialized)
             {
                 _fontInitialized = true;
-                string[] candidates = new[] { "Times New Roman", "Palatino Linotype", "Cambria", "Segoe UI", "Arial", "Tahoma" };
-                foreach (string family in candidates)
+                string windowsFonts = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+                string[] fontFiles = new[]
                 {
+                    Path.Combine(windowsFonts, "times.ttf"),
+                    Path.Combine(windowsFonts, "pala.ttf"),
+                    Path.Combine(windowsFonts, "segoeui.ttf"),
+                    Path.Combine(windowsFonts, "arial.ttf"),
+                    Path.Combine(windowsFonts, "tahoma.ttf")
+                };
+
+                foreach (string fontPath in fontFiles)
+                {
+                    if (!File.Exists(fontPath))
+                    {
+                        continue;
+                    }
                     try
                     {
-                        var font = TMP_FontAsset.CreateFontAsset(family, "Regular", 48);
-                        if (font != null &&
-                            font.HasCharacter('ư', false, true) &&
-                            font.HasCharacter('ơ', false, true) &&
-                            font.HasCharacter('ộ', false, true) &&
-                            font.HasCharacter('ấ', false, true) &&
-                            font.HasCharacter('đ', false, true))
-                        {
-                            font.name = $"ViFallback_{family}";
-                            UnityEngine.Object.DontDestroyOnLoad(font);
-                            _vietnameseFallbackFont = font;
-                            _log?.LogInfo($"Initialized Vietnamese fallback font: {family}");
-                            break;
-                        }
+                        var font = TMP_FontAsset.CreateFontAsset(fontPath, 0, 48, 5, GlyphRenderMode.SDFAA, 1024, 1024);
                         if (font != null)
                         {
+                            font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+                            bool ok = font.HasCharacter('ư', false, true) &&
+                                      font.HasCharacter('ơ', false, true) &&
+                                      font.HasCharacter('ộ', false, true) &&
+                                      font.HasCharacter('đ', false, true);
+                            if (ok)
+                            {
+                                font.name = $"ViFallback_{Path.GetFileNameWithoutExtension(fontPath)}";
+                                UnityEngine.Object.DontDestroyOnLoad(font);
+                                _vietnameseFallbackFont = font;
+                                _log?.LogInfo($"Initialized Vietnamese fallback font from file: {fontPath}");
+                                break;
+                            }
                             UnityEngine.Object.Destroy(font);
                         }
                     }
-                    catch
+                    catch (Exception ex)
                     {
+                        _log?.LogWarning($"Failed loading font file {fontPath}: {ex.Message}");
+                    }
+                }
+
+                if (_vietnameseFallbackFont == null)
+                {
+                    string[] families = new[] { "Times New Roman", "Segoe UI", "Arial", "Tahoma" };
+                    foreach (string family in families)
+                    {
+                        try
+                        {
+                            var osFont = Font.CreateDynamicFontFromOSFont(family, 48);
+                            if (osFont != null)
+                            {
+                                var font = TMP_FontAsset.CreateFontAsset(osFont, 48, 5, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
+                                if (font != null)
+                                {
+                                    font.name = $"ViFallback_{family}";
+                                    UnityEngine.Object.DontDestroyOnLoad(osFont);
+                                    UnityEngine.Object.DontDestroyOnLoad(font);
+                                    _vietnameseFallbackFont = font;
+                                    _log?.LogInfo($"Initialized Vietnamese fallback font from OS: {family}");
+                                    break;
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _log?.LogWarning($"Failed loading OS font {family}: {ex.Message}");
+                        }
                     }
                 }
             }

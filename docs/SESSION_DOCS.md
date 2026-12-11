@@ -35,3 +35,22 @@
 
 ### Lệnh build & Kết quả kiểm chứng thực tế
 - `dotnet build "d:\project\viethoasilksongdlc\src\SilksongSeaOfSorrowVi\SilksongSeaOfSorrowVi.csproj" -c Release -o "d:\project\viethoasilksongdlc\release\BepInEx\plugins\SilksongSeaOfSorrowVi"` -> **Build succeeded (0 Warning(s), 0 Error(s))**.
+
+## Phiên sửa lỗi 2026-12-12 (lần 2) — Khắc phục triệt để font TTF & chuẩn hóa xưng hô `cô - ta` / `ngươi - ta`
+
+### Mục tiêu phiên làm việc
+- Khắc phục hoàn toàn lỗi font fallback không được nạp từ tên font hệ thống.
+- Chuẩn hóa lại toàn bộ cách xưng hô trong hội thoại để tự nhiên, không trộn `thưa cô / cô nương` với `ngươi` trong cùng một lượt lời.
+
+### Nguyên nhân gốc & Chẩn đoán kỹ thuật
+- Kiểm tra `BepInEx\LogOutput.log` cho thấy `TMP_FontAsset.CreateFontAsset(familyName, "Regular", 48)` không nạp được font hệ thống (không ghi log khởi tạo fallback), nên các ký tự `ư, ơ, ộ, ấ...` vẫn bị `□` (trong khi `đ` hiển thị được vì font gốc game có sẵn `U+0111`).
+- Ngoài ra, 42 phân đoạn hội thoại bị trộn `cô nương / thưa cô` với `ngươi` do dịch sát từ `"miss"` + `"you"`.
+
+### Chi tiết thay đổi
+- Cập nhật [`src/SilksongSeaOfSorrowVi/Plugin.cs`](../src/SilksongSeaOfSorrowVi/Plugin.cs): nạp trực tiếp file TTF từ `Environment.SpecialFolder.Fonts` (`times.ttf`, `pala.ttf`, `segoeui.ttf`, `arial.ttf`, `tahoma.ttf`) bằng `TMP_FontAsset.CreateFontAsset(fontPath, 0, 48, 5, GlyphRenderMode.SDFAA, 1024, 1024)`, đặt `AtlasPopulationMode.Dynamic`, fallback sang `Font.CreateDynamicFontFromOSFont` nếu cần, và ghi log rõ ràng khi nạp/lỗi.
+- Cập nhật [`src/SilksongSeaOfSorrowVi/SilksongSeaOfSorrowVi.csproj`](../src/SilksongSeaOfSorrowVi/SilksongSeaOfSorrowVi.csproj): tham chiếu `UnityEngine.TextCoreFontEngineModule.dll`.
+- Chuẩn hóa xưng hô trong [`data/dlc_vi.json`](../data/dlc_vi.json) và [`release/BepInEx/plugins/SilksongSeaOfSorrowVi/dlc_vi.json`](../release/BepInEx/plugins/SilksongSeaOfSorrowVi/dlc_vi.json): dùng nhất quán `cô - ta` (khi nhân vật gọi Hornet là `cô` / `cô nương` / `thưa cô`), `ngài - ta` / `ông - ta` / `bà - ta` khi kính trọng, và `ngươi - ta` cho các trường hợp còn lại.
+
+### Lệnh build & Kết quả kiểm chứng thực tế
+- `dotnet build "d:\project\viethoasilksongdlc\src\SilksongSeaOfSorrowVi\SilksongSeaOfSorrowVi.csproj" -c Release -o "d:\project\viethoasilksongdlc\release\BepInEx\plugins\SilksongSeaOfSorrowVi"` -> **Build succeeded (0 Warning(s), 0 Error(s))**.
+- Kiểm chứng Python: **Remaining same-segment clashes: 0**.
