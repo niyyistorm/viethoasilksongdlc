@@ -22,7 +22,7 @@ namespace SilksongSeaOfSorrowVi
         public TMProOld.TMP_Glyph[]? glyphs { get; set; }
     }
 
-    [BepInPlugin("com.viethoa.silksong.seaofsorrow", "Silksong Sea of Sorrow Vietnamese", "1.0.3")]
+    [BepInPlugin("com.viethoa.silksong.seaofsorrow", "Silksong Sea of Sorrow Vietnamese", "1.0.4")]
     public class Plugin : BaseUnityPlugin
     {
         internal static Dictionary<string, Dictionary<string, string>> Sheets = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
@@ -37,6 +37,8 @@ namespace SilksongSeaOfSorrowVi
         private static FontMetricsData? _metrics;
         private static bool _oldFontLogged;
         private static bool _newFontFailed;
+        private static bool _selfTestRan;
+        private static bool _perpetuaTestRan;
 
         private void Awake()
         {
@@ -177,6 +179,7 @@ namespace SilksongSeaOfSorrowVi
 
                 try
                 {
+                    TMProOld.ShaderUtilities.GetShaderPropertyIDs();
                     var viFont = ScriptableObject.CreateInstance<TMProOld.TMP_FontAsset>();
                     viFont.name = "ViFallback_Times";
                     viFont.fontAssetType = TMProOld.TMP_FontAsset.FontAssetTypes.SDF;
@@ -184,10 +187,11 @@ namespace SilksongSeaOfSorrowVi
 
                     var mat = new Material(baseFont.material);
                     mat.name = "ViFallback_Times_Mat";
-                    mat.SetTexture(TMProOld.ShaderUtilities.ID_MainTex, _atlasTex);
-                    mat.SetFloat(TMProOld.ShaderUtilities.ID_TextureWidth, _metrics.faceInfo.AtlasWidth);
-                    mat.SetFloat(TMProOld.ShaderUtilities.ID_TextureHeight, _metrics.faceInfo.AtlasHeight);
-                    mat.SetFloat(TMProOld.ShaderUtilities.ID_GradientScale, _metrics.faceInfo.Padding + 1f);
+                    mat.mainTexture = _atlasTex;
+                    mat.SetTexture("_MainTex", _atlasTex);
+                    mat.SetFloat("_TextureWidth", _metrics.faceInfo.AtlasWidth);
+                    mat.SetFloat("_TextureHeight", _metrics.faceInfo.AtlasHeight);
+                    mat.SetFloat("_GradientScale", _metrics.faceInfo.Padding + 1f);
                     UnityEngine.Object.DontDestroyOnLoad(mat);
                     viFont.material = mat;
 
@@ -199,9 +203,15 @@ namespace SilksongSeaOfSorrowVi
                         fi.Scale = Mathf.Clamp(baseRatio / viRatio, 0.75f, 1.35f);
                     }
 
+                    viFont.tabSize = 10;
                     viFont.fontWeights = new TMProOld.TMP_FontWeights[16];
                     viFont.AddFaceInfo(fi);
                     viFont.AddGlyphInfo(_metrics.glyphs);
+                    var kt = new TMProOld.KerningTable
+                    {
+                        kerningPairs = new List<TMProOld.KerningPair>()
+                    };
+                    viFont.AddKerningInfo(kt);
                     viFont.ReadFontDefinition();
                     UnityEngine.Object.DontDestroyOnLoad(viFont);
                     _viOldFont = viFont;
@@ -239,9 +249,160 @@ namespace SilksongSeaOfSorrowVi
             }
 
             var loaded = Resources.FindObjectsOfTypeAll<TMProOld.TMP_FontAsset>();
+            TMProOld.TMP_FontAsset? sampleBase = null;
+            TMProOld.TMP_FontAsset? perpetuaFont = null;
             foreach (var f in loaded)
             {
                 AttachFallbackToOldFont(f);
+                if (f != null && f != _viOldFont && f.material != null && f.fontAssetType == TMProOld.TMP_FontAsset.FontAssetTypes.SDF)
+                {
+                    if (sampleBase == null)
+                    {
+                        sampleBase = f;
+                    }
+                    if (perpetuaFont == null && f.name.IndexOf("Perpetua", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        perpetuaFont = f;
+                    }
+                }
+            }
+
+            if (perpetuaFont != null && !_perpetuaTestRan)
+            {
+                _perpetuaTestRan = true;
+                _selfTestRan = true;
+                if (perpetuaFont.fontInfo != null && perpetuaFont.fontInfo.PointSize > 0 && perpetuaFont.fontInfo.CapHeight > 0 && _viOldFont.fontInfo.CapHeight > 0)
+                {
+                    float baseRatio = perpetuaFont.fontInfo.CapHeight / perpetuaFont.fontInfo.PointSize;
+                    float viRatio = _viOldFont.fontInfo.CapHeight / _viOldFont.fontInfo.PointSize;
+                    _viOldFont.fontInfo.Scale = Mathf.Clamp(baseRatio / viRatio, 0.75f, 1.35f);
+                }
+                RunFontSelfTest(perpetuaFont, true);
+            }
+            else if (!_selfTestRan && sampleBase != null)
+            {
+                _selfTestRan = true;
+                RunFontSelfTest(sampleBase, false);
+            }
+        }
+
+        private static void RunFontSelfTest(TMProOld.TMP_FontAsset baseFont, bool writeVerifyPng)
+        {
+            const string sampleText = "Thưa cô, cô có ổn không? Ta thấy có cuộc hỗn chiến ngoài kia giữa những con sóng.\nĐầy đủ dấu: ă â đ ê ô ơ ư ắ ằ ẳ ẵ ặ ấ ầ ẩ ẫ ậ ế ề ể ễ ệ ố ồ ổ ỗ ộ ớ ờ ở ỡ ợ ứ ừ ử ữ ự";
+            GameObject? go = null;
+            GameObject? camGo = null;
+            RenderTexture? rt = null;
+            Texture2D? shot = null;
+            try
+            {
+                go = new GameObject("ViFontSelfTest");
+                go.layer = 31;
+                var tmp = go.AddComponent<TMProOld.TextMeshPro>();
+                tmp.font = baseFont;
+                tmp.fontSize = 6f;
+                tmp.color = Color.white;
+                tmp.alignment = TMProOld.TextAlignmentOptions.Center;
+                tmp.enableWordWrapping = true;
+                var rtComp = go.GetComponent<RectTransform>();
+                if (rtComp != null)
+                {
+                    rtComp.sizeDelta = new Vector2(18f, 5f);
+                }
+                tmp.text = sampleText;
+                tmp.ForceMeshUpdate();
+
+                int totalNonSpace = 0;
+                int resolvedFallback = 0;
+                int missing = 0;
+                var missingChars = new HashSet<char>();
+                var info = tmp.textInfo;
+                for (int i = 0; i < info.characterCount; i++)
+                {
+                    var ci = info.characterInfo[i];
+                    if (char.IsWhiteSpace(ci.character))
+                    {
+                        continue;
+                    }
+                    totalNonSpace++;
+                    if (ci.textElement == null || ci.textElement.id != ci.character || ci.fontAsset == null)
+                    {
+                        missing++;
+                        missingChars.Add(ci.character);
+                    }
+                    else if (ci.fontAsset == _viOldFont)
+                    {
+                        resolvedFallback++;
+                    }
+                }
+
+                if (missing == 0)
+                {
+                    Log?.LogInfo($"SELF-TEST PASS: {totalNonSpace}/{totalNonSpace} chars resolved ({resolvedFallback} via ViFallback_Times, {totalNonSpace - resolvedFallback} via {baseFont.name}), 0 missing.");
+                }
+                else
+                {
+                    Log?.LogError($"SELF-TEST FAIL: {missing} missing glyphs: {string.Join(",", missingChars)}");
+                }
+
+                string? verifyPath = writeVerifyPng ? Environment.GetEnvironmentVariable("VI_FONT_VERIFY_PNG") : null;
+                if (writeVerifyPng && string.IsNullOrEmpty(verifyPath))
+                {
+                    string flagPath = Path.Combine(PluginDir, "verify_png.flag");
+                    if (File.Exists(flagPath))
+                    {
+                        verifyPath = File.ReadAllText(flagPath).Trim();
+                        File.Delete(flagPath);
+                    }
+                }
+                if (!string.IsNullOrEmpty(verifyPath))
+                {
+                    foreach (Transform child in go.transform)
+                    {
+                        child.gameObject.layer = 31;
+                    }
+                    go.transform.position = new Vector3(0f, 0f, 10f);
+
+                    camGo = new GameObject("ViFontSelfTestCam");
+                    camGo.transform.position = Vector3.zero;
+                    var cam = camGo.AddComponent<Camera>();
+                    cam.orthographic = true;
+                    cam.orthographicSize = 2.8f;
+                    cam.cullingMask = 1 << 31;
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                    cam.backgroundColor = new Color(0.03f, 0.05f, 0.08f, 1f);
+
+                    rt = new RenderTexture(1280, 360, 24);
+                    cam.targetTexture = rt;
+                    cam.Render();
+
+                    var prev = RenderTexture.active;
+                    RenderTexture.active = rt;
+                    shot = new Texture2D(1280, 360, TextureFormat.RGBA32, false);
+                    shot.ReadPixels(new Rect(0, 0, 1280, 360), 0, 0);
+                    shot.Apply();
+                    RenderTexture.active = prev;
+                    cam.targetTexture = null;
+
+                    byte[] png = ImageConversion.EncodeToPNG(shot);
+                    string? dir = Path.GetDirectoryName(verifyPath);
+                    if (!string.IsNullOrEmpty(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+                    File.WriteAllBytes(verifyPath, png);
+                    Log?.LogInfo($"Saved visual verification screenshot: {verifyPath}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log?.LogError($"SELF-TEST EXCEPTION: {ex}");
+            }
+            finally
+            {
+                if (shot != null) UnityEngine.Object.Destroy(shot);
+                if (rt != null) UnityEngine.Object.Destroy(rt);
+                if (camGo != null) UnityEngine.Object.Destroy(camGo);
+                if (go != null) UnityEngine.Object.Destroy(go);
             }
         }
 
