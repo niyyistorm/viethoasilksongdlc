@@ -23,7 +23,7 @@ Bản Việt hóa không xâm lấn (non-destructive) cho DLC **Sea of Sorrow** 
 
 ## Build từ mã nguồn
 
-Yêu cầu **.NET SDK** (`dotnet`) và đường dẫn game tại `D:\SteamLibrary\steamapps\common\Hollow Knight Silksong`:
+Yêu cầu **.NET SDK** (`dotnet`) và đường dẫn game tại `.\steamapps\common\Hollow Knight Silksong`:
 
 ```powershell
 dotnet build "src\SilksongSeaOfSorrowVi\SilksongSeaOfSorrowVi.csproj" -c Release -o "release\BepInEx\plugins\SilksongSeaOfSorrowVi"
