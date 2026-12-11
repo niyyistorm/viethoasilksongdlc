@@ -7,7 +7,12 @@ Bản Việt hóa không xâm lấn (non-destructive) cho DLC **Sea of Sorrow** 
 - Dịch toàn bộ **990 mục nội dung** thuộc DLC **Sea of Sorrow** trên 11 bảng dữ liệu (`Bay`, `Song`, `Titles`, `Journal`, `Fast Travel`, `Achievements`, `MainMenu`, `Map Zones`, `Wanderers`, `Belltown`, `AutoSaveNames`).
 - Giữ nguyên toàn bộ tên riêng (nhân vật, địa danh/map, tên quái vật, tên thành tựu) bằng tiếng Anh; xưng hô thống nhất `ngươi - ta` cho hầu hết các nhân vật.
 - Dịch đầy đủ hội thoại cốt truyện, nhiệm vụ, trang bị/vật phẩm mới, lời hát Needolin và ghi chú Hunter's Journal.
-- Tự động bổ sung `TMP_FontAsset` fallback hỗ trợ đầy đủ dấu tiếng Việt (`Georgia` / `Times New Roman` / `Segoe UI` / `Arial`) khi game hiển thị văn bản.
+- Tự động bổ sung `TMP_FontAsset` fallback (SDF Atlas `Times New Roman`) hỗ trợ đầy đủ dấu tiếng Việt khi game hiển thị văn bản.
+
+## Lưu ý về bản dịch & Font chữ
+
+- Bản dịch được dịch 100% bằng AI, được hoàn thiện nhanh chóng với mục đích để đọc và hiểu cốt truyện, còn rất nhiều thiếu sót về cách xưng hô, tuy nhiên sẽ không bị rối loạn như việc sử dụng Google Dịch — đối với mình như vậy là đủ.
+- Đã sửa toàn bộ các lỗi font tiếng Việt; bản dịch sử dụng chắp vá nhiều loại font (ghép font fallback cho các ký tự có dấu) nên có thể khiến bạn cảm thấy hơi khó chịu về mặt đồng bộ thẩm mỹ.
 
 ## Yêu cầu hệ thống & Cài đặt
 
